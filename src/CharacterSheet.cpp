@@ -16,7 +16,7 @@ std::vector<RE::ActorValue> skills = {
     RE::ActorValue::kPickpocket, RE::ActorValue::kRestoration, RE::ActorValue::kSmithing,
     RE::ActorValue::kSneak,      RE::ActorValue::kSpeech,      RE::ActorValue::kTwoHanded};
 
-std::unordered_map<std::string, StandingStoneInfo> standingStoneEffects = {
+std::unordered_map<std::string, StandingStoneInfo> standingStoneAbilities = {
     {"doomWarriorAbility", {"$Doomstone_Warrior", "doomWarriorMSG"}},
     {"doomMageAbility", {"$Doomstone_Mage", "doomMageMSG"}},
     {"doomThiefAbility", {"$Doomstone_Thief", "doomThiefMSG"}},
@@ -202,7 +202,7 @@ namespace Scaleform {
     void CharacterSheet::SetGenericData(RE::Actor* target, RE::GPtr<RE::IMenu> menu) {
         // GENERIC DATA
         int level = target->GetLevel();
-        auto name = target->GetName();
+        auto name = target->GetName();      //TODO replace with diety
         RE::BSString raceDesc;
         const char* race;
         if (target->IsPlayerRef()) {
@@ -238,18 +238,19 @@ namespace Scaleform {
                     continue;
                 }
 
-                auto it = standingStoneEffects.find(edid);
-                if (it != standingStoneEffects.end()) {
+                auto it = standingStoneAbilities.find(edid);
+                if (it != standingStoneAbilities.end()) {
                     const auto& info = it->second;
 
-                    logger::trace("Constellation (effect): {}", info.name);
+                    logger::trace("Constellation (ability): {}", info.name);
+
                     constellation = info.name;
                     constellationMessage = RE::TESForm::LookupByEditorID<RE::BGSMessage>(info.descriptionEditorId);
                     constellationMessage->GetDescription(constellationDesc, constellationMessage);
                     std::string desc = constellationDesc.c_str();
                     desc = RemoveLastDotSentence(std::move(desc));
                     desc = CollapsePercent(std::move(desc));
-                    constellationDesc = desc.c_str();
+                    constellationDesc = desc.c_str();                
                     logger::trace("{}", constellationDesc.c_str());
                     break;
                 }
@@ -263,7 +264,7 @@ namespace Scaleform {
                 return spell && target->HasSpell(spell);
             };
 
-            for (const auto& [spellEdid, info] : standingStoneEffects) {
+            for (const auto& [spellEdid, info] : standingStoneAbilities) {
                 if (hasStoneSpell(spellEdid)) {
                     logger::trace("Constellation (spell): {}", info.name);
                     constellation = info.name;
@@ -284,7 +285,13 @@ namespace Scaleform {
             constellationDesc = "";
         }
 
-        std::array<RE::GFxValue, 10> genericData;
+        //If Pilgrim search for Diety
+        auto deity        = GetPilgrimReligion();
+        auto deityName = deity ? deity->name.c_str() : "-";
+
+        auto deityDescription = GetPilgrimReligionDescription(deity);
+
+        std::array<RE::GFxValue, 12> genericData;
         genericData[0] = name;
         genericData[1] = race;
         genericData[2] = level;
@@ -295,6 +302,8 @@ namespace Scaleform {
         genericData[7] = constellationDesc.c_str();
         genericData[8] = GetPlayerCondition();
         genericData[9] = lowercaseName;
+        genericData[10] = deityName;
+        genericData[11] = deityDescription;
         menu->uiMovie->Invoke("_root.CharacterSheet_mc.SetGenericData", nullptr, genericData.data(),
                               genericData.size());
     }
@@ -590,9 +599,6 @@ namespace Scaleform {
         }
 
         const TESClass* match;
-        TESClass defaultTrait{ "", {}, "", "" };
-
-        const TESClass* traitMatch = &defaultTrait;
         if (IsPluginLoaded("Firmament")) {
             match = GetBestMatchingClass(classicClassesFirmament, skillLevels);
         } else if (IsPluginLoaded("Constellations")) {
@@ -601,9 +607,22 @@ namespace Scaleform {
             match = GetBestMatchingClass(classicClasses, skillLevels);
         }
 
+        TESClass        defaultTrait{ "", {}, "", "" };
+        const TESClass* traitMatch = &defaultTrait;
         if (IsPluginLoaded("Apprentice")) {
             match = GetApprenticeClass(apprenticeClasses);
-            traitMatch = GetApprenticeTrait(apprenticeTraits);
+
+            traitMatch     = GetApprenticeTrait(apprenticeTraits);
+            auto* dataHandler = RE::TESDataHandler::GetSingleton();
+            if (!traitMatch && (dataHandler->LookupLoadedModByName("Adept - An Apprentice Addon.esp") || dataHandler->LookupLoadedLightModByName("Adept - An Apprentice Addon.esp")))
+            {
+                traitMatch = GetApprenticeTrait(apprenticeAdeptTraits);
+            }
+
+            if (!traitMatch) {
+                // Default to dash trait so that UI shows blank trait. With default trait above, the UI will show no trait section at all
+                traitMatch = &apprenticeTraits.begin()->second; 
+            }
         }
 
         std::array<RE::GFxValue, 6> skillsData;

@@ -2,6 +2,7 @@
 #define UTILITY_H
 
 #include "Classes.h"
+#include "PilgrimDeities.h"
 #define SMOOTHCAM_API_COMMONLIB
 #include "SmoothCamAPI.h"
 #include <filesystem>
@@ -153,10 +154,14 @@ void RotateCamera(RE::Actor* target);
 void ResetCamera();
 void FreezeNPC(RE::Actor* a_actor);
 void UnfreezeNPC(RE::Actor* a_actor);
+void CancelPlayerAutoMove();
 const TESClass* GetBestMatchingClass(const std::vector<TESClass>& classes,
                                      const std::unordered_map<std::string, float>& skillLevels);
 const TESClass* GetApprenticeClass(const std::map<int, TESClass>& classes);
 const TESClass* GetApprenticeTrait(const std::map<int, TESClass>& classes);
+const PilgrimDeity* GetPilgrimReligion();
+std::string         GetPilgrimReligionDescription(const PilgrimDeity* deity);
+std::string         GetFirstEffectDescription(RE::SpellItem* spell, float perkMult = 1.0f);
 
 void LoadFactionDefinitions();
 static bool IsQuestStageAtLeast(const std::string& questEdid, std::int32_t requiredStage);
@@ -171,5 +176,6 @@ bool IsPlayersMount(const RE::Actor* actor);
 bool IsTargetsMount(const RE::Actor* actor, RE::Actor* target);
 void LoadDataFromINI();
 static bool IsPlayerInFactionWithRank(const std::string& factionEdid);
+static std::string GetFormEditorID(const RE::TESForm* a_form);
 
 #endif  // UTILITY_H

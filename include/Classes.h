@@ -13,5 +13,6 @@ extern std::vector<TESClass> classicClassesConstellations;
 extern std::vector<TESClass> classicClassesFirmament;
 extern std::map<int, TESClass> apprenticeClasses;
 extern std::map<int, TESClass> apprenticeTraits;
+extern std::map<int, TESClass> apprenticeAdeptTraits;
 
 #endif  // CLASSES_H
