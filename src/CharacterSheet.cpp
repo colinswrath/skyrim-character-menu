@@ -202,7 +202,7 @@ namespace Scaleform {
     void CharacterSheet::SetGenericData(RE::Actor* target, RE::GPtr<RE::IMenu> menu) {
         // GENERIC DATA
         int level = target->GetLevel();
-        auto name = target->GetName();      //TODO replace with diety
+        auto name = target->GetName();
         RE::BSString raceDesc;
         const char* race;
         if (target->IsPlayerRef()) {
