@@ -126,21 +126,21 @@ class CharacterSheet extends MovieClip
 		healthMeter = PlayerInfoInstance.HealthMeterInstance.HealthMeter_mc;
 		staminaMeter = PlayerInfoInstance.StaminaMeterInstance.StaminaMeter_mc;
 		
-		InfoHolder.name.title.text = "$NAME";
+		InfoHolder.name.title.text = "$SHRINE";
 		InfoHolder.name.highlight._visible = false;
-		InfoHolder.name.index = 0;
+		InfoHolder.name.index = 4;
 		InfoHolder.race.title.text = "$RACE";
 		InfoHolder.race.highlight._visible = false;
-		InfoHolder.race.index = 1;
-		InfoHolder.constellation.title.text = "$CONSTELLATION";
+		InfoHolder.race.index = 0;
+		InfoHolder.constellation.title.text = "$STANDINGSTONE";
 		InfoHolder.constellation.highlight._visible = false;
-		InfoHolder.constellation.index = 2;
+		InfoHolder.constellation.index = 3;
 		InfoHolder.attrClass.title.text = "$CLASS";
 		InfoHolder.attrClass.highlight._visible = false;
-		InfoHolder.attrClass.index = 3;
+		InfoHolder.attrClass.index = 1;
 		InfoHolder.attrTrait.title.text = "$TRAIT";
 		InfoHolder.attrTrait.highlight._visible = false;
-		InfoHolder.attrTrait.index = 4;
+		InfoHolder.attrTrait.index = 2;
 		MenuHeader.playerTitle.text = "";
 		
 		SkillDetails._visible = false;
@@ -279,11 +279,11 @@ class CharacterSheet extends MovieClip
 			}
 		}
 		
-		aInfoClipsContainer.push(InfoHolder.name);
 		aInfoClipsContainer.push(InfoHolder.race);
-		aInfoClipsContainer.push(InfoHolder.constellation);
 		aInfoClipsContainer.push(InfoHolder.attrClass);
 		aInfoClipsContainer.push(InfoHolder.attrTrait);
+		aInfoClipsContainer.push(InfoHolder.constellation);
+		aInfoClipsContainer.push(InfoHolder.name); //Name is religion
 		
 		SetPlatform(_platform, false);
 		GameDelegate.call("PlaySound", ["UIJournalOpen"]);
@@ -367,7 +367,7 @@ class CharacterSheet extends MovieClip
 					}
 				}
 				else if (iCurrentPage == INFO_IDX){
-					if (iCurrentInfoIndex > 0){
+					if (iCurrentInfoIndex >= 0){
 						onInfoHover(aInfoClipsContainer[iCurrentInfoIndex - 1])
 					}
 					if (iCurrentInfoIndex < 1){
@@ -407,7 +407,7 @@ class CharacterSheet extends MovieClip
 					if (iCurrentInfoIndex < 4){
 						onInfoHover(aInfoClipsContainer[iCurrentInfoIndex + 1])
 					}
-					if (bShowDetails && iCurrentInfoIndex > 0){
+					if (bShowDetails && iCurrentInfoIndex >= 0){
 						CharDetails._visible = true;
 					}
 				}
@@ -434,7 +434,7 @@ class CharacterSheet extends MovieClip
 						SkillDetails._visible = false;
 					}
 				}
-				else if (iCurrentInfoIndex > 0 && iCurrentPage == INFO_IDX){
+				else if (iCurrentInfoIndex >= 0 && iCurrentPage == INFO_IDX){
 					if (CharDetails._visible == false){
 						SetCharDetails(aInfoClipsContainer[iCurrentInfoIndex]);
 						CharDetails._visible = true;
@@ -548,7 +548,7 @@ class CharacterSheet extends MovieClip
 		if(bShowDetails){
 			switch (iCurrentPage){
 				case INFO_IDX:
-					if(iCurrentInfoIndex > 0){
+					if(iCurrentInfoIndex >= 0){
 						CharDetails._visible = true;
 					} else {
 						CharDetails._visible = false;
@@ -604,27 +604,40 @@ class CharacterSheet extends MovieClip
 		GameDelegate.call("PlaySound",["UIMenuPrevNext"]);
 	}
 	
-	function SetGenericData(playerName, race, level, xpProgress, datetime, constellation, raceDescription, constellationDescription, condition, lowerCase): Void
+	function SetGenericData(playerName, race, level, xpProgress, datetime, constellation, raceDescription, constellationDescription, condition, lowerCase, religion, religionDesc): Void
 	{
+		var activeNameField:TextField;
+		
 		if(!lowerCase)
 		{
 			MenuHeader.CharacterName._visible = true;
 			MenuHeader.CharacterNameMedium._visible = false;
 			MenuHeader.CharacterName.text = playerName.toUpperCase();
+			activeNameField = MenuHeader.CharacterName;
 		} else
 		{
 			MenuHeader.CharacterName._visible = false;
 			MenuHeader.CharacterNameMedium._visible = true;
 			MenuHeader.CharacterNameMedium.text = playerName;
+			activeNameField = MenuHeader.CharacterNameMedium;
 		}
 		
-		MenuHeader.CharacterName.autoSize = "left";
-		MenuHeader.playerTitle._x = MenuHeader.CharacterName._x + MenuHeader.CharacterName._width + 30;
+		activeNameField.autoSize = "left";
+		MenuHeader.playerTitle._x = activeNameField._x + activeNameField._width + 30;
 		//MenuHeader.DateText.text = datetime;
 		LevelMeter.LevelNumberLabel.text = level;
 		LevelMeter.LevelNumberLabel.textAutoSize = "shrink";
 		LevelMeter.LevelProgressBar.gotoAndStop(140 - xpProgress);
-		InfoHolder.name.info.text = playerName;
+		if(religion != "")
+		{
+			InfoHolder.name.info.text = religion;
+			InfoHolder.name.descTitle = religion;
+			InfoHolder.name.description = religionDesc;
+			InfoHolder.name.spec = "";
+		} else {
+			InfoHolder.name.info.text = playerName;
+		}
+		
 		InfoHolder.name.mask._alpha = 0;
 		InfoHolder.name.mask.onRollOver = function()
 		{
@@ -662,7 +675,7 @@ class CharacterSheet extends MovieClip
 			_parent._parent._parent._parent.onInfoRollOut(this._parent);
 		};
 		
-		MenuHeader.playerTitleRank._x = MenuHeader.CharacterName._x + MenuHeader.CharacterName.textWidth + 20;
+		MenuHeader.playerTitleRank._x = activeNameField._x + activeNameField.textWidth + 20;
 		MenuHeader.playerTitleConnector._x = MenuHeader.playerTitleRank._x + MenuHeader.playerTitleRank._width;
 		MenuHeader.playerTitleFaction._x = MenuHeader.playerTitleConnector._x + MenuHeader.playerTitleConnector._width;
 	}
@@ -823,7 +836,7 @@ class CharacterSheet extends MovieClip
 			iCurrentInfoIndex = infoHolder.index;
 			infoHolder.highlight._visible = true;
 			SetCharDetails(infoHolder);
-			if(bShowDetails && iCurrentInfoIndex > 0){
+			if(bShowDetails && iCurrentInfoIndex >= 0){
 				CharDetails._visible = true;
 			}
 		}

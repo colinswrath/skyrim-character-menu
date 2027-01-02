@@ -318,3 +318,16 @@ std::map<int, TESClass> apprenticeTraits = {
     {31, {"$Versatile",    {}, "", "$Apprentice_Versatile_Description"}},
     {32, {"$Wanted",       {}, "", "$Apprentice_Wanted_Description"}}
 };
+
+std::map<int, TESClass> apprenticeAdeptTraits = {
+    {  34,      { "$Vegetarian", {}, "", "$Apprentice_Vegetarian_Description" } },
+    {  35,      { "$Carnivore", {}, "", "$Apprentice_Carnivore_Description" } },
+    {  36,      { "$Pyromaniac", {}, "", "$Apprentice_Pyromaniac_Description" } },
+    {  37,      { "$Cryomaniac", {}, "", "$Apprentice_Cryomaniac_Description" } },
+    {  38,      { "$Electromaniac", {}, "", "$Apprentice_Electromaniac_Description" } },
+    {  39,      { "$Pactbound", {}, "", "$Apprentice_Pactbound_Description" } },
+    {  40,      { "$Runner", {}, "", "$Apprentice_Runner_Description" } },
+    {  41,      { "$Catalyst", {}, "", "$Apprentice_Catalyst_Description" } },
+    {  42,      { "$NobleHeritage", {}, "", "$Apprentice_NobleHeritage_Description" } },
+    {  43,      { "$Lucky", {}, "", "$Apprentice_Lucky_Description" } }
+};

@@ -1,6 +1,7 @@
 #include "Utility.h"
 #include "APIManager.h"
 #include "Classes.h"
+#include "PilgrimDeities.h"
 
 namespace logger       = SKSE::log;
 constexpr auto MATH_PI = 3.14159265358979323846f;
@@ -696,6 +697,15 @@ void UnfreezeNPC(RE::Actor* a_actor)
     a_actor->EnableAI(true);
 }
 
+void CancelPlayerAutoMove()
+{
+    auto* controls = RE::PlayerControls::GetSingleton();
+    if (!controls) {
+        return;
+    }
+    controls->data.autoMove = false;
+}
+
 const TESClass* GetBestMatchingClass(const std::vector<TESClass>& classes, const std::unordered_map<std::string, float>& skillLevels)
 {
     const TESClass* bestMatch = nullptr;
@@ -743,9 +753,153 @@ const TESClass* GetApprenticeClass(const std::map<int, TESClass>& classes)
     return instance;
 }
 
+const PilgrimDeity* GetPilgrimReligion()
+{
+    RE::SpellItem*  lastBlessing = nullptr;
+    RE::BGSMessage* lastMessage  = nullptr;
+
+    auto* quest = RE::TESForm::LookupByEditorID<RE::TESQuest>("MAG_PilgrimPriestQuest");
+    if (!quest) {
+        logger::info("ERROR: Could not find MAG_PilgrimPriestQuest quest.");
+        return nullptr;
+    }
+    auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+    if (!vm) {
+        return nullptr;
+    }
+    auto* handlePolicy = vm->GetObjectHandlePolicy();
+    if (!handlePolicy) {
+        return nullptr;
+    }
+    const auto handle = handlePolicy->GetHandleForObject(quest->GetFormType(), quest);
+
+    RE::BSTSmartPointer<RE::BSScript::Object> scriptObject;
+    if (!vm->FindBoundObject(handle, "MAG_BlessingStorageScript", scriptObject)) {
+        logger::info("ERROR: Could not find MAG_BlessingStorageScript script object.");
+        return nullptr;
+    }
+
+    const auto* blessingProperty = scriptObject->GetProperty("LastBlessing");
+
+    if (blessingProperty) {
+        lastBlessing = RE::BSScript::UnpackValue<RE::SpellItem*>(blessingProperty);
+    }
+
+    if (lastBlessing) {
+        auto editorID = GetFormEditorID(lastBlessing);
+        auto foundIt = pilgrimDeities.find(editorID);
+        if (foundIt != pilgrimDeities.end()) {
+            return &foundIt->second;
+        }
+        else {
+            return nullptr;
+        }
+    }
+    else {
+        logger::info("No LastBlessing found.");
+        return nullptr;
+    }
+}
+
+std::string GetPilgrimReligionDescription(const PilgrimDeity* deity)
+{
+    auto description = std::string();
+    if (!deity) {
+        return description;
+    }
+    
+    float deityPerkMult = 1.0f;
+    auto  player        = RE::PlayerCharacter::GetSingleton();
+
+    RE::BGSPerk* perkRank1 = nullptr;
+    RE::BGSPerk* perkRank2 = nullptr;
+
+    if (deity->isPilgrim) {
+        auto pilgrimRank1 = RE::TESForm::LookupByEditorID<RE::BGSPerk>("MAG_Pilgrim30");
+        if (pilgrimRank1) {
+            perkRank1 = pilgrimRank1;
+        }
+        auto pilgrimRank2 = RE::TESForm::LookupByEditorID<RE::BGSPerk>("MAG_Pilgrim60");
+        if (pilgrimRank2) {
+            perkRank2 = pilgrimRank2;
+        }
+    }
+    else {
+        auto cultistRank1 = RE::TESForm::LookupByEditorID<RE::BGSPerk>("MAG_Cultist30");
+        auto cultistRank2 = RE::TESForm::LookupByEditorID<RE::BGSPerk>("MAG_Cultist60");
+        if (cultistRank1) {
+            perkRank1 = cultistRank1;
+        }
+        if (cultistRank2) {
+            perkRank2 = cultistRank2;
+        }
+    }
+
+    auto* deityAltarSpell = RE::TESForm::LookupByEditorID<RE::SpellItem>(deity->blessingEditorId);
+
+    if (deityAltarSpell) {
+        auto perkRankDesc = std::string();
+        if (perkRank1 && perkRank2) {
+
+            player->HasPerk(perkRank1) ? deityPerkMult = 2.0f : deityPerkMult = 1.0f;
+
+            //If rank 2 pilgrim/cultist perk, additional effects apply
+            if (player->HasPerk(perkRank2)) {
+                auto* deityPerkSpell = RE::TESForm::LookupByEditorID<RE::SpellItem>(deity->perkBonusEditorId);
+                if (deityPerkSpell) {
+                    perkRankDesc = GetFirstEffectDescription(deityPerkSpell);
+                }
+            }
+        }
+
+        description = GetFirstEffectDescription(deityAltarSpell, deityPerkMult);
+        
+        if (!perkRankDesc.empty()) {
+            description += " ";
+            description += perkRankDesc;
+        }
+    }
+    else {
+        logger::info("Could not find deity altar spell: {}", deity->blessingEditorId);
+    }
+
+    return description;
+}
+
+std::string GetFirstEffectDescription(RE::SpellItem* spell, float perkMult)
+{
+    if (!spell || spell->effects.empty()) {
+        return "";
+    }
+
+    auto* effectItem = spell->effects.front();
+    auto* effect     = effectItem->baseEffect;
+
+    if (!effect) {
+        return "";
+    }
+
+    const auto* description = effect->magicItemDescription.c_str();
+
+    if (!description) {
+        return "";
+    }
+
+    std::string result = description;
+
+    const auto pos = result.find("<mag>");
+    if (pos != std::string::npos) {
+        result.replace(pos, 5, std::to_string(static_cast<int>(effectItem->GetMagnitude() * perkMult)));
+    }
+
+    return std::regex_replace(result, std::regex(R"(<(\d+%?)>)"), "$1");
+
+    return result;
+}
+
 const TESClass* GetApprenticeTrait(const std::map<int, TESClass>& classes)
 {
-    const TESClass* instance = &classes.begin()->second;
+    const TESClass* instance = nullptr;
 
     const auto dataHandler      = RE::TESDataHandler::GetSingleton();
     auto*      traitTrackerForm = dataHandler->LookupForm(RE::FormID(0x161), "Apprentice.esp");
@@ -1074,4 +1228,48 @@ static bool IsPlayerInFactionWithRank(const std::string& factionEdid)
     });
 
     return found;
+}
+
+static std::string GetFormEditorID(const RE::TESForm* a_form)
+{
+    switch (a_form->GetFormType()) {
+    case RE::FormType::Keyword:
+    case RE::FormType::LocationRefType:
+    case RE::FormType::Action:
+    case RE::FormType::MenuIcon:
+    case RE::FormType::Global:
+    case RE::FormType::HeadPart:
+    case RE::FormType::Race:
+    case RE::FormType::Sound:
+    case RE::FormType::Script:
+    case RE::FormType::Navigation:
+    case RE::FormType::Cell:
+    case RE::FormType::WorldSpace:
+    case RE::FormType::Land:
+    case RE::FormType::NavMesh:
+    case RE::FormType::Dialogue:
+    case RE::FormType::Quest:
+    case RE::FormType::Idle:
+    case RE::FormType::AnimatedObject:
+    case RE::FormType::ImageAdapter:
+    case RE::FormType::VoiceType:
+    case RE::FormType::Ragdoll:
+    case RE::FormType::DefaultObject:
+    case RE::FormType::MusicType:
+    case RE::FormType::StoryManagerBranchNode:
+    case RE::FormType::StoryManagerQuestNode:
+    case RE::FormType::StoryManagerEventNode:
+    case RE::FormType::SoundRecord:
+        return a_form->GetFormEditorID();
+    default: {
+        static auto tweaks = GetModuleHandle(L"po3_Tweaks");
+        if (tweaks) {
+            static auto func = reinterpret_cast<const char* (*)(std::uint32_t)>(GetProcAddress(tweaks, "GetFormEditorID"));
+            if (func) {
+                return func(a_form->formID);
+            }
+        }
+        return {};
+    }
+    }
 }

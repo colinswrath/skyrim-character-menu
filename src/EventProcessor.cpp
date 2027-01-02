@@ -13,7 +13,7 @@ static bool IsHelgenIntroLocked()
         return false;
     }
 
-    return quest->IsRunning() && quest->GetCurrentStageID() < 250;
+    return quest->IsRunning() && quest->GetCurrentStageID() > 0 && quest->GetCurrentStageID() < 250;
 }
 
 RE::BSEventNotifyControl EventProcessor::ProcessEvent(const RE::MenuOpenCloseEvent* event,
@@ -147,8 +147,8 @@ RE::BSEventNotifyControl EventProcessor::ProcessEvent(RE::InputEvent* const* eve
                 if (!ui->IsMenuOpen(Scaleform::CharacterSheet::MENU_NAME) && !ui->GameIsPaused() && 
                     !ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) &&
                     !ui->IsMenuOpen(RE::CraftingMenu::MENU_NAME) && 
-                    !IsHelgenIntroLocked())
-                {
+                    !IsHelgenIntroLocked()) {
+                    CancelPlayerAutoMove();
                     Scaleform::CharacterSheet::Show();
                     return RE::BSEventNotifyControl::kContinue;
                 } else if (ui->IsMenuOpen(Scaleform::CharacterSheet::MENU_NAME)) {
